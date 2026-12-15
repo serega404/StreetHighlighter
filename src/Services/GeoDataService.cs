@@ -18,6 +18,7 @@ namespace StreetHighlighter.Services
 
     public interface IGeoDataService
     {
+        Task<GeoPoint?> GetAddressPointAsync(string cityName, string address, GeoBounds bounds, CancellationToken cancellationToken = default);
         Task<GeoBounds?> GetCityBoundsAsync(string cityName, CancellationToken cancellationToken = default);
         Task<CityInfo?> GetCityInfoAsync(string cityName, CancellationToken cancellationToken = default);
         Task<List<string>> GetStreetNamesAsync(
@@ -32,7 +33,7 @@ namespace StreetHighlighter.Services
             CancellationToken cancellationToken = default);
     }
 
-    public class GeoDataService : IGeoDataService
+    public partial class GeoDataService : IGeoDataService
     {
         private static readonly TimeSpan BoundsCacheLifetime = TimeSpan.FromDays(7);
         private static readonly TimeSpan StreetsCacheLifetime = TimeSpan.FromDays(1);
@@ -43,7 +44,6 @@ namespace StreetHighlighter.Services
         private static readonly ConcurrentDictionary<string, Task<List<string>>> _inFlightStreetNames = new(StringComparer.Ordinal);
         private static readonly SemaphoreSlim _nominatimThrottle = new(1, 1);
         private static readonly SemaphoreSlim _overpassThrottle = new(2, 2);
-        private static DateTime _lastNominatimRequestUtc = DateTime.MinValue;
 
         private readonly IExternalHttpService _externalHttp;
         private readonly ExternalServicesOptions _externalServices;
@@ -196,13 +196,6 @@ namespace StreetHighlighter.Services
             HttpResponseMessage response;
             try
             {
-                var elapsed = DateTime.UtcNow - _lastNominatimRequestUtc;
-                if (elapsed < TimeSpan.FromMilliseconds(1100))
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(1100) - elapsed, cancellationToken);
-                }
-                _lastNominatimRequestUtc = DateTime.UtcNow;
-
                 response = await _externalHttp.SendAsync(
                     ExternalHttpClientNames.Nominatim,
                     _externalServices.Nominatim,

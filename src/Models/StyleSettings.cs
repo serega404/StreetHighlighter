@@ -4,6 +4,12 @@ namespace StreetHighlighter.Models
 {
     public class StyleSettings
     {
+        [RegularExpression("^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")]
+        public string PointColor { get; set; } = "#FFD600";
+
+        [Range(2, 50)]
+        public int PointRadius { get; set; } = 22;
+
         /// <summary>
         /// Visual preset: 'default', 'dark', 'light'
         /// </summary>

@@ -17,6 +17,9 @@ public class MapRendererServiceTests
         public List<GeoPath> Streets { get; set; } = new();
         public bool? LastExactStreetNames { get; private set; }
 
+        public Task<GeoPoint?> GetAddressPointAsync(string cityName, string address, GeoBounds bounds, CancellationToken cancellationToken = default)
+            => Task.FromResult<GeoPoint?>(new GeoPoint(47.225, 38.85));
+
         public Task<GeoBounds?> GetCityBoundsAsync(string cityName, CancellationToken cancellationToken = default)
             => Task.FromResult(Bounds);
 
@@ -364,5 +367,35 @@ public class MapRendererServiceTests
 
         Assert.True(count > 0, "Expected to find red street line pixels on the rendered map.");
         return ((double)xSum / count, (double)ySum / count);
+    }
+
+    [Theory]
+    [InlineData("default", 0, 0)]
+    [InlineData("dark", 25, -10)]
+    [InlineData("light", -15, 20)]
+    public async Task Addresses_ShowHazardStripesAboveStreetsAndFollowOffsets(string preset, int dx, int dy)
+    {
+        var geo = new FakeGeoDataService
+        {
+            Streets = [new GeoPath([new(47.225, 38.8), new(47.225, 38.9)])]
+        };
+        var renderer = CreateRenderer(CreateSolidTilePng(SKColors.Black), geo);
+        var request = new MapRequest
+        {
+            CityName = "Таганрог", HighlightAddresses = ["улица Чехова, 22"],
+            Width = 256, Height = 256, Zoom = 14, OffsetX = dx, OffsetY = dy,
+            Style = new StyleSettings { Preset = preset, StrokeWidth = 25, Opacity = 0.5f }
+        };
+        using var bitmap = SKBitmap.Decode(await renderer.GenerateMapAsync(request, "address"));
+        // Sample each band perpendicular to the diagonal stripes.
+        for (var band = -4; band <= 4; band++)
+        {
+            var offset = (int)Math.Floor(band * 44 / (9 * Math.Sqrt(2)));
+            var expected = band % 2 == 0 ? new SKColor(255, 214, 0) : SKColors.Black;
+            Assert.Equal(expected, bitmap.GetPixel(128 + dx + offset, 128 + dy + offset));
+        }
+        Assert.Equal(SKColors.Black, bitmap.GetPixel(151 + dx, 128 + dy));
+        var edge = bitmap.GetPixel(154 + dx, 128 + dy);
+        Assert.True(edge.Red > 220 && edge.Green > 220 && edge.Blue > 220); // Antialiased edge
     }
 }

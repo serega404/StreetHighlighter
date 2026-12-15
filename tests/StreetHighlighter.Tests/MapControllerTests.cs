@@ -128,7 +128,8 @@ public class MapControllerTests
             zoom: 14,
             offsetX: 120,
             offsetY: -80,
-            exactStreetNames: true);
+            exactStreetNames: true,
+            addresses: ["Арбат, 1", "Тверская, 2"]);
 
         Assert.IsType<FileContentResult>(result);
         Assert.NotNull(capturedRequest);
@@ -143,6 +144,7 @@ public class MapControllerTests
         Assert.Equal(120, capturedRequest.OffsetX);
         Assert.Equal(-80, capturedRequest.OffsetY);
         Assert.True(capturedRequest.ExactStreetNames);
+        Assert.Equal(new[] { "Арбат, 1", "Тверская, 2" }, capturedRequest.HighlightAddresses);
         Assert.Equal("public, max-age=3600", httpContext.Response.Headers.CacheControl.ToString());
     }
 }

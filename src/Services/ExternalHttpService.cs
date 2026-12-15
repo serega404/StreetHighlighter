@@ -24,6 +24,9 @@ public sealed class ExternalHttpService : IExternalHttpService
 {
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(60);
 
+    // GeoDataService serializes Nominatim calls. Space out individual attempts, including retries.
+    private long? _lastNominatimAttempt;
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<ExternalHttpService> _logger;
 
@@ -45,6 +48,16 @@ public sealed class ExternalHttpService : IExternalHttpService
 
         for (var attempt = 0; attempt <= options.MaxRetries; attempt++)
         {
+            if (clientName == ExternalHttpClientNames.Nominatim)
+            {
+                if (_lastNominatimAttempt is long last)
+                {
+                    var wait = TimeSpan.FromMilliseconds(1100) - System.Diagnostics.Stopwatch.GetElapsedTime(last);
+                    if (wait > TimeSpan.Zero) await Task.Delay(wait, cancellationToken);
+                }
+                _lastNominatimAttempt = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
+
             using var request = requestFactory();
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));

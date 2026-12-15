@@ -159,7 +159,8 @@ namespace StreetHighlighter.Controllers
             [FromQuery, System.ComponentModel.DataAnnotations.Range(-4096, 4096, ErrorMessage = "OffsetY must be between -4096 and 4096 pixels.")]
             int offsetY = 0,
             [FromQuery] bool exactStreetNames = false,
-            [FromQuery] bool download = false)
+            [FromQuery] bool download = false,
+            [FromQuery] List<string>? addresses = null)
         {
             var streetList = string.IsNullOrWhiteSpace(streets) 
                 ? new List<string>() 
@@ -169,6 +170,7 @@ namespace StreetHighlighter.Controllers
             {
                 CityName = city,
                 HighlightStreets = streetList,
+                HighlightAddresses = addresses ?? [],
                 Width = width,
                 Height = height,
                 Zoom = zoom,

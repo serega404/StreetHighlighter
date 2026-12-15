@@ -112,11 +112,19 @@ namespace StreetHighlighter.Services
             {
                 GeoBounds? bounds;
                 List<GeoPath> streets;
+                var points = new HashSet<GeoPoint>();
 
                 using (_perf.Measure("Load GeoData"))
                 {
                     bounds = await _geoData.GetCityBoundsAsync(request.CityName, cancellationToken);
                     if (bounds == null) throw new CityNotFoundException();
+
+                    foreach (var address in (request.HighlightAddresses ?? [])
+                        .Select(a => a.Trim()).Distinct(StringComparer.OrdinalIgnoreCase))
+                    {
+                        var point = await _geoData.GetAddressPointAsync(request.CityName, address, bounds, cancellationToken);
+                        if (point.HasValue) points.Add(point.Value);
+                    }
 
                     streets = await _geoData.GetStreetGeometryAsync(
                         request.CityName,
@@ -126,7 +134,7 @@ namespace StreetHighlighter.Services
                         cancellationToken);
                 }
 
-                return await RenderMapAsync(request, bounds, streets, cancellationToken);
+                return await RenderMapAsync(request, bounds, streets, points, cancellationToken);
             }
             finally
             {
@@ -138,6 +146,7 @@ namespace StreetHighlighter.Services
             MapRequest request,
             GeoBounds bounds,
             List<GeoPath> streets,
+            IReadOnlyCollection<GeoPoint> points,
             CancellationToken cancellationToken)
         {
             var style = request.Style ?? new StyleSettings();
@@ -420,6 +429,44 @@ namespace StreetHighlighter.Services
 
                 using var skPath = pathBuilder.Detach();
                 canvas.DrawPath(skPath, streetPaint);
+            }
+
+            if (points.Count > 0)
+            {
+                using var outline = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 3, IsAntialias = true };
+                using var fill = new SKPaint
+                {
+                    Color = TryParseHexColor(style.PointColor, out var color) ? color : new SKColor(255, 214, 0),
+                    IsAntialias = true
+                };
+                var radius = (float)style.PointRadius;
+                using var black = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+                using var builder = new SKPathBuilder();
+                builder.AddCircle(0, 0, radius);
+                using var disc = builder.Detach();
+                foreach (var point in points)
+                {
+                    var merc = ToSphericalMercator(point.Lat, point.Lon);
+                    var x = (float)((merc.x - viewportExtent.MinX) / resolution);
+                    var y = (float)((viewportExtent.MaxY - merc.y) / resolution);
+                    using var saved = new SKAutoCanvasRestore(canvas, true);
+                    canvas.Translate(x, y);
+                    outline.Color = SKColors.White;
+                    canvas.DrawCircle(0, 0, radius + 4.5f, outline);
+                    outline.Color = SKColors.Black;
+                    canvas.DrawCircle(0, 0, radius + 1.5f, outline);
+                    canvas.RotateDegrees(-45);
+                    canvas.ClipPath(disc, SKClipOperation.Intersect, antialias: true);
+                    canvas.DrawPaint(fill);
+
+                    // Nine equal bands, alternating yellow and black across the diameter.
+                    const int bandCount = 9;
+                    var bandWidth = 2 * radius / bandCount;
+                    for (var band = 1; band < bandCount; band += 2)
+                    {
+                        canvas.DrawRect(-radius, -radius + band * bandWidth, 2 * radius, bandWidth, black);
+                    }
+                }
             }
 
             DrawAttribution(canvas, request.Width, request.Height);

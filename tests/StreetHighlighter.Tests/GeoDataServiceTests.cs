@@ -339,4 +339,37 @@ public class GeoDataServiceTests
 
     private static string CreateMd5(string input)
         => Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(input)));
+
+    [Theory]
+    [InlineData("22", true)]
+    [InlineData("22а", false)]
+    [InlineData("23", false)]
+    public async Task Addresses_CheckHouseNumberAndCacheHitsAndMisses(string number, bool found)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var http = new RespondingExternalHttpService(_ => new HttpResponseMessage
+            {
+                Content = new StringContent("""
+                    [{"lat":"47.22","lon":"38.89","address":{"road":"улица Чехова"}},
+                     {"lat":"48","lon":"38.89","address":{"house_number":"22"}},
+                     {"lat":"47.21","lon":"38.94","address":{"house_number":"22"}}]
+                    """)
+            });
+            var service = new GeoDataService(http, Options.Create(new ExternalServicesOptions
+            {
+                Nominatim = new() { Url = "https://example.com/search" }
+            }), new FakeWebHostEnvironment { ContentRootPath = dir.FullName }, NullLogger<GeoDataService>.Instance);
+            var bounds = new GeoBounds(47.18, 38.79, 47.29, 38.97);
+            GeoPoint? expected = found ? new GeoPoint(47.21, 38.94) : null;
+            Assert.Equal(expected, await service.GetAddressPointAsync("Таганрог", $"улица Чехова, {number}", bounds));
+            Assert.Equal(expected, await service.GetAddressPointAsync("Таганрог", $"улица  ЧЕХОВА, {number}", bounds));
+            Assert.Equal(1, http.CallCount);
+        }
+        finally
+        {
+            dir.Delete(true);
+        }
+    }
 }

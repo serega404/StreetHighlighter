@@ -160,4 +160,15 @@ public class ValidationAndModelTests
         Assert.False(isValid);
         Assert.Contains(results, r => r.ErrorMessage != null && r.ErrorMessage.Contains("200 characters"));
     }
+
+    [Fact]
+    public void AddressAndPointLimits_AreValidated()
+    {
+        static bool Valid(object model) => Validator.TryValidateObject(model, new ValidationContext(model), [], true);
+        Assert.False(Valid(new MapRequest { CityName = "City", HighlightAddresses = [new string('x', 201)] }));
+        Assert.False(Valid(new MapRequest { CityName = "City", HighlightAddresses = Enumerable.Repeat("A 1", 11).ToList() }));
+        Assert.False(Valid(new StyleSettings { PointColor = "yellow" }));
+        Assert.False(Valid(new StyleSettings { PointRadius = 1 }));
+        Assert.False(Valid(new StyleSettings { PointRadius = 51 }));
+    }
 }

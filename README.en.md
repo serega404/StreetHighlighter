@@ -74,6 +74,7 @@ Query string parameters:
 | ------------------ | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `city`             | `string` | —         | Required city name.                                                                                                                |
 | `streets`          | `string` | empty     | Comma-separated street names. Surrounding whitespace is trimmed.                                                                   |
+| `addresses` | `string[]` | — | Repeat for up to 10 street addresses with house numbers. |
 | `preset`           | `string` | `default` | Visual preset: `default`, `light`, or `dark`.                                                                                      |
 | `width`            | `int`    | `800`     | PNG width in pixels.                                                                                                               |
 | `height`           | `int`    | `600`     | PNG height in pixels.                                                                                                              |
@@ -88,8 +89,8 @@ Example:
 ```bash
 curl --get 'http://localhost:5171/api/v1/map' \
   --header 'X-API-Key: replace-with-your-key' \
-  --data-urlencode 'city=Berlin' \
-  --data-urlencode 'streets=Unter den Linden,Friedrichstraße' \
+  --data-urlencode 'city=New York' \
+  --data-urlencode 'streets=Broadway,5th Avenue' \
   --data-urlencode 'preset=dark' \
   --data-urlencode 'width=1200' \
   --data-urlencode 'height=800' \
@@ -146,9 +147,10 @@ curl --request POST 'http://localhost:5171/api/v1/map' \
   --data '{
     "cityName": "New York",
     "highlightStreets": [
-      "100th Avenue",
+      "Broadway",
       "5th Avenue"
     ],
+    "highlightAddresses": ["Broadway, 1500", "5th Avenue, 350"],
     "style": {
       "preset": "dark",
       "highlightColor": "#00E5FF",
@@ -171,6 +173,7 @@ Request body fields:
 | ------------------ | ---------- | ------------- | --------------------------------------------------------------------------- |
 | `cityName`         | `string`   | —             | Required city name.                                                         |
 | `highlightStreets` | `string[]` | `[]`          | Streets to highlight.                                                       |
+| `highlightAddresses` | `string[]` | `[]` | Up to 10 addresses, each up to 200 characters. |
 | `style`            | `object`   | default style | Base-map and line options. Do not pass `null`.                              |
 | `width`            | `int`      | `800`         | Output width in pixels.                                                     |
 | `height`           | `int`      | `600`         | Output height in pixels.                                                    |
@@ -187,8 +190,12 @@ The `style` object accepts:
 | `highlightColor` | `string` | `#FF5733` | Line color in HEX notation.            |
 | `opacity`        | `float`  | `1.0`     | Highlight opacity from `0.0` to `1.0`. |
 | `strokeWidth`    | `float`  | `5.0`     | Line width in pixels.                  |
+| `pointColor` | `string` | `#FFD600` | Point color in HEX. |
+| `pointRadius` | `int` | `22` | Point radius from 2 to 50 pixels. |
 
 `default` uses standard light tiles, `light` adds a soft white blend, and `dark` inverts luminance for a dark theme style.
+
+Addresses work with or without street highlights. Supply the street followed by the house number, e.g. `Broadway, 1500`. Repeat `addresses` for each house in GET requests. Nominatim searches within the city bounding box. Unmatched house numbers are skipped. Coordinates are cached for 7 days and misses for 24 hours. Yellow dots with diagonal black stripes and a black and white outline appear above streets without changing the map center or zoom.
 
 ### Response
 

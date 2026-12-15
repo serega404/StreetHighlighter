@@ -13,6 +13,9 @@ namespace StreetHighlighter.Models
         [MaxLength(100, ErrorMessage = "A maximum of 100 streets can be highlighted per request.")]
         public List<string> HighlightStreets { get; set; } = new();
 
+        [MaxLength(10)]
+        public List<string> HighlightAddresses { get; set; } = new();
+
         public bool ExactStreetNames { get; set; }
 
         public StyleSettings Style { get; set; } = new();
@@ -38,6 +41,13 @@ namespace StreetHighlighter.Models
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+            for (var i = 0; i < HighlightAddresses?.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(HighlightAddresses[i]) || HighlightAddresses[i].Length > 200)
+                    yield return new ValidationResult("Address must be between 1 and 200 characters.",
+                        new[] { $"{nameof(HighlightAddresses)}[{i}]" });
+            }
+
             if (HighlightStreets != null)
             {
                 for (var i = 0; i < HighlightStreets.Count; i++)

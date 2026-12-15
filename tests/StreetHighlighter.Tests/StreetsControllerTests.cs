@@ -20,6 +20,9 @@ public class StreetsControllerTests
         public List<string> StreetNames { get; set; } = ["улица Инициативная", "улица Морозова"];
         public Exception? Exception { get; set; }
 
+        public Task<GeoPoint?> GetAddressPointAsync(string cityName, string address, GeoBounds bounds, CancellationToken cancellationToken = default)
+            => Task.FromResult<GeoPoint?>(new GeoPoint(47.225, 38.85));
+
         public Task<GeoBounds?> GetCityBoundsAsync(string cityName, CancellationToken cancellationToken = default)
             => Task.FromResult(CityInfo?.Bounds);
 
